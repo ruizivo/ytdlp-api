@@ -136,6 +136,9 @@ async function executeYtDlp(taskId, args) {
   return new Promise((resolve, reject) => {
     const taskDir = path.join(DOWNLOADS_DIR, taskId);
     
+    // Log the yt-dlp command being executed
+    console.log(`[yt-dlp] Executing: ${YTDLP_PATH} ${args.join(' ')}`);
+
     const ytdlp = spawn(YTDLP_PATH, args, {
       cwd: taskDir
     });
