@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>yt-dlp API — Painel</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark">▶</span>
+        <span class="brand-name">yt-dlp API</span>
+      </div>
+      <nav class="tabs" role="tablist">
+        <button class="tab-btn is-active" data-tab="history" role="tab">Histórico</button>
+        <button class="tab-btn" data-tab="settings" role="tab">Configurações</button>
+      </nav>
+      <button id="keyBtn" class="icon-btn" title="Configurar API Key">🔑</button>
+    </header>
+
+    <main class="content">
+      <!-- HISTÓRICO -->
+      <section id="tab-history" class="tab-panel is-active">
+        <div class="toolbar">
+          <input id="searchInput" type="search" placeholder="Buscar por URL…" />
+          <select id="statusFilter">
+            <option value="">Todos os status</option>
+            <option value="waiting">Aguardando</option>
+            <option value="processing">Processando</option>
+            <option value="completed">Concluído</option>
+            <option value="failed">Falhou</option>
+          </select>
+          <select id="typeFilter">
+            <option value="">Todos os tipos</option>
+            <option value="get_video">Vídeo</option>
+            <option value="get_audio">Áudio</option>
+            <option value="get_live_video">Live (vídeo)</option>
+            <option value="get_live_audio">Live (áudio)</option>
+            <option value="get_info">Info</option>
+          </select>
+          <label class="auto-refresh">
+            <input type="checkbox" id="autoRefresh" checked />
+            Atualizar automaticamente
+          </label>
+          <button id="refreshBtn" class="btn">Atualizar</button>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Status</th>
+                <th>Tipo</th>
+                <th>URL</th>
+                <th>Criado em</th>
+                <th>Concluído em</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="tasksBody">
+              <tr><td colspan="6" class="empty-state">Carregando…</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="pagination">
+          <button id="prevPage" class="btn btn-ghost">← Anterior</button>
+          <span id="pageInfo">–</span>
+          <button id="nextPage" class="btn btn-ghost">Próxima →</button>
+        </div>
+      </section>
+
+      <!-- CONFIGURAÇÕES -->
+      <section id="tab-settings" class="tab-panel">
+        <div class="card">
+          <h2>yt-dlp</h2>
+          <div class="version-row">
+            <div>
+              <div class="version-label">Versão instalada</div>
+              <div id="currentVersion" class="version-value">—</div>
+            </div>
+            <div>
+              <div class="version-label">Última versão disponível</div>
+              <div id="latestVersion" class="version-value">—</div>
+            </div>
+            <div id="updateBadge" class="badge is-hidden">Atualização disponível</div>
+          </div>
+          <div class="card-actions">
+            <button id="checkVersionBtn" class="btn btn-ghost">Verificar novamente</button>
+            <button id="updateBtn" class="btn btn-primary">Atualizar agora</button>
+          </div>
+          <pre id="updateOutput" class="log-box is-hidden"></pre>
+        </div>
+
+        <div class="card">
+          <h2>Chave de API</h2>
+          <p class="muted">Usada em todas as chamadas feitas por este painel (cabeçalho <code>X-API-Key</code>). Fica salva apenas neste navegador.</p>
+          <div class="card-actions">
+            <button id="changeKeyBtn" class="btn btn-ghost">Alterar chave</button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Modal: API Key -->
+  <div id="keyModal" class="modal-overlay is-hidden">
+    <div class="modal">
+      <h2>Chave de API</h2>
+      <p class="muted">Informe a <code>API_KEY</code> configurada no servidor para acessar o painel.</p>
+      <input id="keyInput" type="password" placeholder="Sua API Key" autocomplete="off" />
+      <p id="keyError" class="error-text is-hidden">Chave inválida. Tente novamente.</p>
+      <div class="modal-actions">
+        <button id="keySubmit" class="btn btn-primary">Salvar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: detalhes da tarefa -->
+  <div id="taskModal" class="modal-overlay is-hidden">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <h2>Detalhes da solicitação</h2>
+        <button id="taskModalClose" class="icon-btn">✕</button>
+      </div>
+      <div id="taskModalBody" class="modal-body"></div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

@@ -7,6 +7,7 @@ const Database = require('better-sqlite3');
 
 const app = express();
 app.use(express.json());
+app.use(express.static(path.join(__dirname, '../public')));
 
 const PORT = process.env.PORT || 3000;
 const API_KEY = process.env.API_KEY;
@@ -25,7 +26,7 @@ function initDatabase() {
   }
 
   db = new Database(DB_PATH);
-  
+
   // Criar tabela de tasks
   db.exec(`
     CREATE TABLE IF NOT EXISTS tasks (
@@ -47,8 +48,23 @@ function initDatabase() {
       completed_time TEXT
     )
   `);
-  
+
+  // Migração: adicionar coluna de log para bancos criados antes dessa versão
+  ensureColumn('tasks', 'log', 'TEXT');
+
   console.log('✅ Database initialized:', DB_PATH);
+}
+
+function ensureColumn(table, column, type) {
+  const columns = db.prepare(`PRAGMA table_info(${table})`).all();
+  if (!columns.some((c) => c.name === column)) {
+    db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
+  }
+}
+
+function truncateLog(text, max = 20000) {
+  if (!text) return null;
+  return text.length > max ? `…(truncado)…\n${text.slice(-max)}` : text;
 }
 
 // Funções do banco de dados
@@ -58,10 +74,10 @@ function saveTask(task) {
       task_id, key_name, task_type, status, url,
       video_format, audio_format, output_format,
       start_time, end_time, force_keyframes, duration,
-      error, file, created_at, completed_time
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      error, file, created_at, completed_time, log
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
-  
+
   stmt.run(
     task.task_id,
     task.key_name,
@@ -78,7 +94,8 @@ function saveTask(task) {
     task.error || null,
     task.file || null,
     task.created_at || new Date().toISOString(),
-    task.completed_time || null
+    task.completed_time || null,
+    task.log || null
   );
 }
 
@@ -99,12 +116,46 @@ function getTask(task_id) {
 function updateTaskStatus(task_id, status, updates = {}) {
   const task = getTask(task_id);
   if (!task) return;
-  
+
   saveTask({
     ...task,
     status,
     ...updates
   });
+}
+
+function listTasks({ limit = 50, offset = 0, status, task_type, search } = {}) {
+  const conditions = [];
+  const params = [];
+
+  if (status) {
+    conditions.push('status = ?');
+    params.push(status);
+  }
+  if (task_type) {
+    conditions.push('task_type = ?');
+    params.push(task_type);
+  }
+  if (search) {
+    conditions.push('url LIKE ?');
+    params.push(`%${search}%`);
+  }
+
+  const whereClause = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
+
+  const rows = db
+    .prepare(`SELECT * FROM tasks ${whereClause} ORDER BY created_at DESC LIMIT ? OFFSET ?`)
+    .all(...params, limit, offset);
+
+  rows.forEach((row) => {
+    if (row.force_keyframes !== null) {
+      row.force_keyframes = Boolean(row.force_keyframes);
+    }
+  });
+
+  const total = db.prepare(`SELECT COUNT(*) as count FROM tasks ${whereClause}`).get(...params).count;
+
+  return { rows, total };
 }
 
 // Middleware de autenticação
@@ -170,6 +221,65 @@ async function executeYtDlp(taskId, args) {
   });
 }
 
+// Obter a versão instalada do yt-dlp
+function getYtdlpVersion() {
+  return new Promise((resolve, reject) => {
+    const proc = spawn(YTDLP_PATH, ['--version']);
+    let stdout = '';
+    let stderr = '';
+
+    proc.stdout.on('data', (data) => { stdout += data.toString(); });
+    proc.stderr.on('data', (data) => { stderr += data.toString(); });
+
+    proc.on('close', (code) => {
+      if (code === 0) {
+        resolve(stdout.trim());
+      } else {
+        reject(new Error(stderr.trim() || `yt-dlp --version exited with code ${code}`));
+      }
+    });
+
+    proc.on('error', reject);
+  });
+}
+
+// Consultar a última versão publicada do yt-dlp no GitHub
+async function getLatestYtdlpVersion() {
+  const response = await fetch('https://api.github.com/repos/yt-dlp/yt-dlp/releases/latest', {
+    headers: { 'User-Agent': 'ytdlp-api' }
+  });
+
+  if (!response.ok) {
+    throw new Error(`GitHub API respondeu com status ${response.status}`);
+  }
+
+  const data = await response.json();
+  return data.tag_name;
+}
+
+// Atualizar o binário do yt-dlp (self-update)
+function runYtdlpUpdate() {
+  return new Promise((resolve, reject) => {
+    const proc = spawn(YTDLP_PATH, ['-U']);
+    let stdout = '';
+    let stderr = '';
+
+    proc.stdout.on('data', (data) => { stdout += data.toString(); });
+    proc.stderr.on('data', (data) => { stderr += data.toString(); });
+
+    proc.on('close', (code) => {
+      const output = (stdout + stderr).trim();
+      if (code === 0) {
+        resolve(output);
+      } else {
+        reject(new Error(output || `yt-dlp -U exited with code ${code}`));
+      }
+    });
+
+    proc.on('error', reject);
+  });
+}
+
 // Processar tarefa de vídeo
 async function processVideoTask(task) {
   const { task_id, url, video_format, audio_format, output_format, start_time, end_time, force_keyframes } = task;
@@ -212,23 +322,25 @@ async function processVideoTask(task) {
     args.push('-o', path.join(taskDir, 'video.%(ext)s'));
     
     updateTaskStatus(task_id, 'processing');
-    
-    await executeYtDlp(task_id, args);
-    
+
+    const { stdout, stderr } = await executeYtDlp(task_id, args);
+
     // Encontrar arquivo gerado
     const files = await fs.readdir(taskDir);
     const videoFile = files.find(f => f.startsWith('video.'));
-    
+
     updateTaskStatus(task_id, 'completed', {
       completed_time: new Date().toISOString(),
-      file: `/files/${task_id}/${videoFile}`
+      file: `/files/${task_id}/${videoFile}`,
+      log: truncateLog(stdout + stderr)
     });
-    
+
   } catch (error) {
     console.error(`Task ${task_id} failed:`, error);
     updateTaskStatus(task_id, 'failed', {
       error: error.message,
-      completed_time: new Date().toISOString()
+      completed_time: new Date().toISOString(),
+      log: truncateLog(error.message)
     });
   }
 }
@@ -254,22 +366,24 @@ async function processAudioTask(task) {
     args.push('-o', path.join(taskDir, 'audio.%(ext)s'));
     
     updateTaskStatus(task_id, 'processing');
-    
-    await executeYtDlp(task_id, args);
-    
+
+    const { stdout, stderr } = await executeYtDlp(task_id, args);
+
     const files = await fs.readdir(taskDir);
     const audioFile = files.find(f => f.startsWith('audio.'));
-    
+
     updateTaskStatus(task_id, 'completed', {
       completed_time: new Date().toISOString(),
-      file: `/files/${task_id}/${audioFile}`
+      file: `/files/${task_id}/${audioFile}`,
+      log: truncateLog(stdout + stderr)
     });
-    
+
   } catch (error) {
     console.error(`Task ${task_id} failed:`, error);
     updateTaskStatus(task_id, 'failed', {
       error: error.message,
-      completed_time: new Date().toISOString()
+      completed_time: new Date().toISOString(),
+      log: truncateLog(error.message)
     });
   }
 }
@@ -299,22 +413,24 @@ async function processLiveVideoTask(task) {
     args.push('-o', path.join(taskDir, 'live_video.%(ext)s'));
     
     updateTaskStatus(task_id, 'processing');
-    
-    await executeYtDlp(task_id, args);
-    
+
+    const { stdout, stderr } = await executeYtDlp(task_id, args);
+
     const files = await fs.readdir(taskDir);
     const videoFile = files.find(f => f.startsWith('live_video.'));
-    
+
     updateTaskStatus(task_id, 'completed', {
       completed_time: new Date().toISOString(),
-      file: `/files/${task_id}/${videoFile}`
+      file: `/files/${task_id}/${videoFile}`,
+      log: truncateLog(stdout + stderr)
     });
-    
+
   } catch (error) {
     console.error(`Task ${task_id} failed:`, error);
     updateTaskStatus(task_id, 'failed', {
       error: error.message,
-      completed_time: new Date().toISOString()
+      completed_time: new Date().toISOString(),
+      log: truncateLog(error.message)
     });
   }
 }
@@ -344,22 +460,24 @@ async function processLiveAudioTask(task) {
     args.push('-o', path.join(taskDir, 'live_audio.%(ext)s'));
     
     updateTaskStatus(task_id, 'processing');
-    
-    await executeYtDlp(task_id, args);
-    
+
+    const { stdout, stderr } = await executeYtDlp(task_id, args);
+
     const files = await fs.readdir(taskDir);
     const audioFile = files.find(f => f.startsWith('live_audio.'));
-    
+
     updateTaskStatus(task_id, 'completed', {
       completed_time: new Date().toISOString(),
-      file: `/files/${task_id}/${audioFile}`
+      file: `/files/${task_id}/${audioFile}`,
+      log: truncateLog(stdout + stderr)
     });
-    
+
   } catch (error) {
     console.error(`Task ${task_id} failed:`, error);
     updateTaskStatus(task_id, 'failed', {
       error: error.message,
-      completed_time: new Date().toISOString()
+      completed_time: new Date().toISOString(),
+      log: truncateLog(error.message)
     });
   }
 }
@@ -384,14 +502,16 @@ async function processInfoTask(task) {
     
     updateTaskStatus(task_id, 'completed', {
       completed_time: new Date().toISOString(),
-      file: `/files/${task_id}/info.json`
+      file: `/files/${task_id}/info.json`,
+      log: truncateLog(stdout)
     });
-    
+
   } catch (error) {
     console.error(`Task ${task_id} failed:`, error);
     updateTaskStatus(task_id, 'failed', {
       error: error.message,
-      completed_time: new Date().toISOString()
+      completed_time: new Date().toISOString(),
+      log: truncateLog(error.message)
     });
   }
 }
@@ -578,14 +698,67 @@ app.post('/get_info', authMiddleware, async (req, res) => {
 // GET /status/:task_id
 app.get('/status/:task_id', authMiddleware, (req, res) => {
   const { task_id } = req.params;
-  
+
   const task = getTask(task_id);
-  
+
   if (!task) {
     return res.status(404).json({ error: 'Task not found' });
   }
-  
+
   res.json(task);
+});
+
+// GET /api/tasks - histórico de solicitações (usado pela interface web)
+app.get('/api/tasks', authMiddleware, (req, res) => {
+  const limit = Math.min(parseInt(req.query.limit, 10) || 50, 200);
+  const offset = Math.max(parseInt(req.query.offset, 10) || 0, 0);
+  const { status, task_type, search } = req.query;
+
+  const { rows, total } = listTasks({ limit, offset, status, task_type, search });
+
+  res.json({ tasks: rows, total, limit, offset });
+});
+
+// GET /api/tasks/:task_id - detalhe de uma solicitação (inclui log)
+app.get('/api/tasks/:task_id', authMiddleware, (req, res) => {
+  const task = getTask(req.params.task_id);
+
+  if (!task) {
+    return res.status(404).json({ error: 'Task not found' });
+  }
+
+  res.json(task);
+});
+
+// GET /api/ytdlp/version - versão instalada e última disponível do yt-dlp
+app.get('/api/ytdlp/version', authMiddleware, async (req, res) => {
+  try {
+    const current = await getYtdlpVersion();
+
+    let latest = null;
+    let updateAvailable = false;
+    try {
+      latest = await getLatestYtdlpVersion();
+      updateAvailable = Boolean(latest) && latest !== current;
+    } catch (error) {
+      console.error('Failed to check latest yt-dlp release:', error.message);
+    }
+
+    res.json({ current, latest, updateAvailable });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// POST /api/ytdlp/update - atualiza o binário do yt-dlp (yt-dlp -U)
+app.post('/api/ytdlp/update', authMiddleware, async (req, res) => {
+  try {
+    const output = await runYtdlpUpdate();
+    const current = await getYtdlpVersion();
+    res.json({ success: true, output, current });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
+  }
 });
 
 // GET /files/:task_id/:filename

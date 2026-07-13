@@ -66,6 +66,17 @@ docker build -t ytdlp-api-slim -f Dockerfile.slim .
 docker run -d -p 3000:3000 -e API_KEY=seu-segredo ytdlp-api
 ```
 
+## 🖥️ Interface Web
+
+O servidor expõe um painel web em `http://localhost:3000/` com duas áreas:
+
+- **Histórico**: lista todas as solicitações feitas à API (status, tipo, URL, datas), com filtros por status/tipo/busca e detalhe de cada tarefa (incluindo o log de saída do yt-dlp e o erro, quando houver).
+- **Configurações**: mostra a versão instalada do yt-dlp, verifica a última versão disponível no GitHub e permite atualizar o binário com um clique (equivalente a `yt-dlp -U`).
+
+Ao abrir o painel pela primeira vez, será solicitada a `API_KEY` do servidor — ela fica salva apenas no `localStorage` do navegador e é enviada no header `X-API-Key` em todas as chamadas.
+
+> ⚠️ O painel não tem autenticação própria além da API Key — trate o acesso a ele com o mesmo cuidado que a API (proxy reverso com HTTPS/IP allowlist em produção).
+
 ## 🔧 Uso
 
 ### Autenticação
@@ -230,6 +241,38 @@ GET /files/abc123def456/info.json?qualities
 ```bash
 GET /health
 ```
+
+#### 9. Histórico de tarefas
+
+```bash
+GET /api/tasks?limit=50&offset=0&status=completed&task_type=get_video&search=youtu.be
+X-API-Key: seu-segredo
+```
+
+Retorna `{ tasks, total, limit, offset }`. Todos os filtros são opcionais.
+
+```bash
+GET /api/tasks/abc123def456
+X-API-Key: seu-segredo
+```
+
+Retorna a tarefa completa, incluindo o campo `log` com a saída do yt-dlp.
+
+#### 10. Versão do yt-dlp
+
+```bash
+GET /api/ytdlp/version
+X-API-Key: seu-segredo
+```
+
+Retorna `{ current, latest, updateAvailable }` (`latest` consultado no GitHub).
+
+```bash
+POST /api/ytdlp/update
+X-API-Key: seu-segredo
+```
+
+Executa `yt-dlp -U` e retorna `{ success, output, current }`.
 
 ## 📋 Parâmetros Detalhados
 

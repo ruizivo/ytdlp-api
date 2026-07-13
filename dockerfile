@@ -21,15 +21,17 @@ RUN mkdir -p /app/bin /app/downloads /app/data
 # Copiar node_modules compilado do builder
 COPY --from=builder /app/node_modules ./node_modules
 COPY src ./src
-
-RUN addgroup -g 1001 -S nodejs && \
-    adduser -S nodejs -u 1001 && \
-    chown -R nodejs:nodejs /app
+COPY public ./public
 
 # Baixar yt-dlp standalone binary
 RUN wget https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_musllinux -O /app/bin/yt-dlp && \
     chmod +x /app/bin/yt-dlp
 
+# chown por último (depois do binário baixado) para que o usuário da app
+# tenha permissão de escrita em /app/bin/yt-dlp e consiga se auto-atualizar (-U)
+RUN addgroup -g 1001 -S nodejs && \
+    adduser -S nodejs -u 1001 && \
+    chown -R nodejs:nodejs /app
 
 USER nodejs
 
