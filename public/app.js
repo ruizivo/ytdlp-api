@@ -230,12 +230,12 @@
 
     els.tasksBody.innerHTML = tasks.map((t) => `
       <tr data-task-id="${t.task_id}">
-        <td>${statusPill(t.status)}</td>
-        <td>${TYPE_LABEL[t.task_type] || t.task_type}</td>
+        <td class="status-cell">${statusPill(t.status)}</td>
+        <td class="type-cell">${TYPE_LABEL[t.task_type] || t.task_type}</td>
         <td class="url-cell" title="${escapeHtml(t.url)}">${escapeHtml(t.url)}</td>
-        <td>${formatDate(t.created_at)}</td>
-        <td>${formatDate(t.completed_time)}</td>
-        <td>${t.status === 'completed' && t.file ? `${downloadLink(t.file, 'Baixar')} · ` : ''}Ver detalhes</td>
+        <td class="created-cell">${formatDate(t.created_at)}</td>
+        <td class="completed-cell">${formatDate(t.completed_time)}</td>
+        <td class="actions-cell">${t.status === 'completed' && t.file ? `${downloadLink(t.file, 'Baixar')} · ` : ''}Ver detalhes</td>
       </tr>
     `).join('');
 

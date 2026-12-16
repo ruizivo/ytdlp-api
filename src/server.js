@@ -280,6 +280,21 @@ function runYtdlpUpdate() {
   });
 }
 
+// Seletor de formatos para MP4: só H.264 toca com segurança no iPhone.
+// 1) H.264 + AAC separados (YouTube)
+// 2) formato pronto que não seja VP9/AV1 (Instagram não informa o codec dele, que é H.264)
+// 3) o que houver
+function mp4Format(video) {
+  const height = (video.match(/\[height<=(\d+)\]/) || [])[1];
+  const limit = height ? `[height<=?${height}]` : '';
+  return [
+    `${video}[vcodec^=avc1]+bestaudio[acodec^=mp4a]`,
+    `best[vcodec!^=?vp][vcodec!^=?av01]${limit}`,
+    `${video}+bestaudio`,
+    `best${limit}`
+  ].join('/');
+}
+
 // Processar tarefa de vídeo
 async function processVideoTask(task) {
   const { task_id, url, video_format, audio_format, output_format, start_time, end_time, force_keyframes } = task;
@@ -291,7 +306,12 @@ async function processVideoTask(task) {
     const args = [url];
     
     // Formato de vídeo
-    if (video_format) {
+    const useMp4Format = output_format === 'mp4' && audio_format === 'bestaudio'
+      && /^bestvideo(\[height<=\d+\])?$/.test(video_format);
+
+    if (useMp4Format) {
+      args.push('-f', mp4Format(video_format));
+    } else if (video_format) {
       args.push('-f', `${video_format}+${audio_format || 'bestaudio'}`);
     } else if (audio_format && audio_format !== 'none' && audio_format !== null) {
       args.push('-f', `bestvideo+${audio_format}`);

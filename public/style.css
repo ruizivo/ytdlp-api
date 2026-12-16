@@ -315,6 +315,50 @@ code {
 }
 
 @media (max-width: 640px) {
-  .topbar { flex-wrap: wrap; }
+  .topbar { flex-wrap: wrap; gap: 8px; padding: 10px 12px; }
+  .brand { flex: 1; }
+  .tabs { order: 3; flex-basis: 100%; }
+  .tab-btn { flex: 1; }
+  .content { padding: 12px; }
+  .card { padding: 14px; }
   .version-row { gap: 16px; }
+  .card-actions { flex-wrap: wrap; }
+
+  /* 16px evita o zoom automático do iPhone ao focar um campo */
+  .toolbar input[type="search"],
+  .toolbar input[type="url"],
+  .toolbar select,
+  .modal input[type="password"] { font-size: 16px; min-height: 44px; }
+  .toolbar input[type="search"],
+  .toolbar input[type="url"] { flex-basis: 100%; }
+  .toolbar select { flex: 1 1 40%; min-width: 0; }
+  .btn, .tab-btn { min-height: 44px; }
+  .icon-btn { width: 44px; height: 44px; }
+  .toolbar .btn-primary { flex-basis: 100%; }
+
+  /* Histórico em cartões, sem rolagem lateral */
+  .table-wrap { overflow: visible; }
+  table { min-width: 0; }
+  table, tbody, td { display: block; }
+  thead, .completed-cell { display: none; }
+  tbody tr[data-task-id] {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 6px 10px;
+    align-items: center;
+    padding: 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  tbody tr:last-child { border-bottom: none; }
+  tbody tr[data-task-id] td { padding: 0; border: none; min-width: 0; }
+  .url-cell { grid-column: 1 / -1; max-width: none; }
+  .created-cell { grid-column: 1 / 3; color: var(--text-muted); }
+  .actions-cell { grid-column: 3; text-align: right; }
+  .actions-cell a { display: inline-block; padding: 8px 4px; }
+  .type-cell { grid-column: 2 / -1; }
+
+  .pagination { flex-wrap: wrap; gap: 8px; text-align: center; }
+  .modal { padding: 16px; }
+  .detail-grid { grid-template-columns: 1fr; row-gap: 2px; }
+  .detail-grid dd { margin-bottom: 8px; }
 }
