@@ -117,6 +117,7 @@ body {
 }
 
 .toolbar input[type="search"],
+.toolbar input[type="url"],
 .toolbar select {
   background: var(--surface);
   border: 1px solid var(--border);
@@ -125,7 +126,10 @@ body {
   padding: 8px 10px;
   font-size: 14px;
 }
-.toolbar input[type="search"] { flex: 1; min-width: 180px; }
+.toolbar input[type="search"],
+.toolbar input[type="url"] { flex: 1; min-width: 180px; }
+a { color: var(--info); }
+#dlResult { word-break: break-word; }
 
 .auto-refresh { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-muted); }
 

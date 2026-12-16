@@ -68,8 +68,9 @@ docker run -d -p 3000:3000 -e API_KEY=seu-segredo ytdlp-api
 
 ## 🖥️ Interface Web
 
-O servidor expõe um painel web em `http://localhost:3000/` com duas áreas:
+O servidor expõe um painel web em `http://localhost:3000/` com:
 
+- **Novo download**: cole a URL, escolha vídeo (MP4, com limite de resolução opcional) ou áudio (MP3) e clique em *Baixar*. Quando a tarefa termina, aparece o link para salvar o arquivo.
 - **Histórico**: lista todas as solicitações feitas à API (status, tipo, URL, datas), com filtros por status/tipo/busca e detalhe de cada tarefa (incluindo o log de saída do yt-dlp e o erro, quando houver).
 - **Configurações**: mostra a versão instalada do yt-dlp, verifica a última versão disponível no GitHub e permite atualizar o binário com um clique (equivalente a `yt-dlp -U`).
 

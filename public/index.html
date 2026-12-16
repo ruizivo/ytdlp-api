@@ -23,6 +23,25 @@
     <main class="content">
       <!-- HISTÓRICO -->
       <section id="tab-history" class="tab-panel is-active">
+        <form id="downloadForm" class="card">
+          <h2>Novo download</h2>
+          <div class="toolbar">
+            <input id="dlUrl" type="url" placeholder="Cole a URL do vídeo…" required />
+            <select id="dlType" aria-label="Tipo">
+              <option value="video">Vídeo (MP4)</option>
+              <option value="audio">Áudio (MP3)</option>
+            </select>
+            <select id="dlQuality" aria-label="Qualidade">
+              <option value="">Melhor qualidade</option>
+              <option value="1080">Até 1080p</option>
+              <option value="720">Até 720p</option>
+              <option value="480">Até 480p</option>
+            </select>
+            <button id="dlSubmit" type="submit" class="btn btn-primary">Baixar</button>
+          </div>
+          <div id="dlResult" class="muted is-hidden" aria-live="polite"></div>
+        </form>
+
         <div class="toolbar">
           <input id="searchInput" type="search" placeholder="Buscar por URL…" />
           <select id="statusFilter">

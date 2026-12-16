@@ -34,7 +34,13 @@
     updateBadge: document.getElementById('updateBadge'),
     checkVersionBtn: document.getElementById('checkVersionBtn'),
     updateBtn: document.getElementById('updateBtn'),
-    updateOutput: document.getElementById('updateOutput')
+    updateOutput: document.getElementById('updateOutput'),
+    downloadForm: document.getElementById('downloadForm'),
+    dlUrl: document.getElementById('dlUrl'),
+    dlType: document.getElementById('dlType'),
+    dlQuality: document.getElementById('dlQuality'),
+    dlSubmit: document.getElementById('dlSubmit'),
+    dlResult: document.getElementById('dlResult')
   };
 
   const STATUS_LABEL = {
@@ -122,6 +128,78 @@
     if (e.key === 'Enter') els.keySubmit.click();
   });
 
+  // ---------- New download ----------
+  function downloadLink(file, label) {
+    return `<a href="${escapeHtml(file)}?raw=true" download>${label}</a>`;
+  }
+
+  function showResult(html) {
+    els.dlResult.classList.remove('is-hidden');
+    els.dlResult.innerHTML = html;
+  }
+
+  // Acompanha a tarefa até terminar e então oferece o arquivo
+  async function followTask(taskId) {
+    try {
+      const task = await api(`/api/tasks/${taskId}`);
+      // Um envio mais novo substitui este acompanhamento
+      if (state.followingId !== taskId) return;
+
+      if (task.status === 'completed') {
+        showResult(`Pronto! ${downloadLink(task.file, 'Salvar arquivo')}`);
+        loadTasks();
+        return;
+      }
+      if (task.status === 'failed') {
+        showResult(`<span class="error-text">Falhou: ${escapeHtml(task.error)}</span>`);
+        loadTasks();
+        return;
+      }
+      showResult(`${STATUS_LABEL[task.status] || escapeHtml(task.status)}…`);
+      setTimeout(() => followTask(taskId), 2000);
+    } catch (err) {
+      if (err.message !== 'unauthorized' && state.followingId === taskId) {
+        showResult(`<span class="error-text">Erro ao consultar: ${escapeHtml(err.message)}. Veja o histórico.</span>`);
+      }
+    }
+  }
+
+  els.dlType.addEventListener('change', () => {
+    els.dlQuality.classList.toggle('is-hidden', els.dlType.value === 'audio');
+  });
+
+  els.downloadForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!getApiKey()) { openKeyModal(false); return; }
+
+    const isAudio = els.dlType.value === 'audio';
+    const body = { url: els.dlUrl.value.trim() };
+    if (!isAudio && els.dlQuality.value) {
+      body.video_format = `bestvideo[height<=${els.dlQuality.value}]`;
+    }
+
+    els.dlSubmit.disabled = true;
+    state.followingId = null;
+    showResult('Enviando…');
+    try {
+      const data = await api(isAudio ? '/get_audio' : '/get_video', {
+        method: 'POST',
+        body: JSON.stringify(body)
+      });
+      els.dlUrl.value = '';
+      state.followingId = data.task_id;
+      state.offset = 0;
+      loadTasks();
+      followTask(data.task_id);
+    } catch (err) {
+      if (err.message !== 'unauthorized') {
+        showResult(`<span class="error-text">Erro: ${escapeHtml(err.message)}</span>`);
+      }
+    } finally {
+      els.dlSubmit.disabled = false;
+    }
+  });
+
   // ---------- History ----------
   function statusPill(status) {
     const label = STATUS_LABEL[status] || status;
@@ -146,12 +224,14 @@
         <td class="url-cell" title="${escapeHtml(t.url)}">${escapeHtml(t.url)}</td>
         <td>${formatDate(t.created_at)}</td>
         <td>${formatDate(t.completed_time)}</td>
-        <td>Ver detalhes</td>
+        <td>${t.status === 'completed' && t.file ? `${downloadLink(t.file, 'Baixar')} · ` : ''}Ver detalhes</td>
       </tr>
     `).join('');
 
     els.tasksBody.querySelectorAll('tr[data-task-id]').forEach((row) => {
-      row.addEventListener('click', () => openTaskModal(row.dataset.taskId));
+      row.addEventListener('click', (e) => {
+        if (!e.target.closest('a')) openTaskModal(row.dataset.taskId);
+      });
     });
   }
 
