@@ -12,8 +12,9 @@ FROM node:20-alpine
 
 WORKDIR /app
 
-# Runtime dependencies: ffmpeg, libstdc++ (para better-sqlite3), ca-certificates
-RUN apk add --no-cache ffmpeg ca-certificates libstdc++ && \
+# Runtime dependencies: ffmpeg, libstdc++ (para better-sqlite3), ca-certificates,
+# deno (runtime JavaScript que o yt-dlp usa para o YouTube)
+RUN apk add --no-cache ffmpeg ca-certificates libstdc++ deno && \
     rm -rf /var/cache/apk/*
 
 RUN mkdir -p /app/bin /app/downloads /app/data
@@ -23,8 +24,13 @@ COPY --from=builder /app/node_modules ./node_modules
 COPY src ./src
 COPY public ./public
 
-# Baixar yt-dlp standalone binary
-RUN wget https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_musllinux -O /app/bin/yt-dlp && \
+# Baixar yt-dlp standalone binary (de acordo com a arquitetura da imagem)
+RUN case "$(uname -m)" in \
+      x86_64)  YTDLP=yt-dlp_musllinux ;; \
+      aarch64) YTDLP=yt-dlp_musllinux_aarch64 ;; \
+      *) echo "Arquitetura não suportada: $(uname -m)" && exit 1 ;; \
+    esac && \
+    wget "https://github.com/yt-dlp/yt-dlp/releases/latest/download/$YTDLP" -O /app/bin/yt-dlp && \
     chmod +x /app/bin/yt-dlp
 
 # chown por último (depois do binário baixado) para que o usuário da app

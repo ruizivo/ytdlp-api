@@ -133,6 +133,17 @@
     return `<a href="${escapeHtml(file)}?raw=true" download>${label}</a>`;
   }
 
+  function player(file) {
+    const src = escapeHtml(file);
+    if (/\.(mp4|webm|mov|m4v|mkv)$/i.test(file)) {
+      return `<video class="player" src="${src}" controls playsinline preload="metadata"></video>`;
+    }
+    if (/\.(mp3|m4a|opus|ogg|wav|aac|flac)$/i.test(file)) {
+      return `<audio class="player" src="${src}" controls preload="metadata"></audio>`;
+    }
+    return '';
+  }
+
   function showResult(html) {
     els.dlResult.classList.remove('is-hidden');
     els.dlResult.innerHTML = html;
@@ -146,7 +157,7 @@
       if (state.followingId !== taskId) return;
 
       if (task.status === 'completed') {
-        showResult(`Pronto! ${downloadLink(task.file, 'Salvar arquivo')}`);
+        showResult(`Pronto! ${downloadLink(task.file, 'Salvar arquivo')}${player(task.file)}`);
         loadTasks();
         return;
       }
@@ -347,12 +358,20 @@
       ? `<h3 style="font-size:13px;color:var(--text-muted);margin:0 0 8px;">Log</h3><pre class="log-box">${escapeHtml(task.log)}</pre>`
       : '';
 
-    els.taskModalBody.innerHTML = `<dl class="detail-grid">${rows}</dl>${log}`;
+    const media = task.status === 'completed' && task.file ? player(task.file) : '';
+
+    els.taskModalBody.innerHTML = `${media}<dl class="detail-grid">${rows}</dl>${log}`;
   }
 
-  els.taskModalClose.addEventListener('click', () => els.taskModal.classList.add('is-hidden'));
+  // Esvaziar o corpo interrompe a reprodução ao fechar
+  function closeTaskModal() {
+    els.taskModal.classList.add('is-hidden');
+    els.taskModalBody.innerHTML = '';
+  }
+
+  els.taskModalClose.addEventListener('click', closeTaskModal);
   els.taskModal.addEventListener('click', (e) => {
-    if (e.target === els.taskModal) els.taskModal.classList.add('is-hidden');
+    if (e.target === els.taskModal) closeTaskModal();
   });
 
   // ---------- Settings / yt-dlp version ----------

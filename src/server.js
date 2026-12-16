@@ -303,6 +303,11 @@ async function processVideoTask(task) {
     if (output_format) {
       args.push('--merge-output-format', output_format);
     }
+
+    // MP4: prefere H.264 + AAC, que tocam no iPhone (VP9/AV1/Opus podem não tocar)
+    if (output_format === 'mp4') {
+      args.push('-S', 'vcodec:h264,res,acodec:m4a');
+    }
     
     // Corte de tempo
     if (start_time || end_time) {

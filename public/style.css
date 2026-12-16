@@ -130,6 +130,8 @@ body {
 .toolbar input[type="url"] { flex: 1; min-width: 180px; }
 a { color: var(--info); }
 #dlResult { word-break: break-word; }
+.player { display: block; width: 100%; margin: 12px 0; }
+video.player { max-height: 50vh; background: #000; border-radius: 8px; }
 
 .auto-refresh { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-muted); }
 
